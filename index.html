@@ -121,11 +121,19 @@ nav #add .i{width:28px;height:28px;stroke-width:2.4}
 summary{list-style:none;display:flex;gap:12px;align-items:center}summary::-webkit-details-marker{display:none}
 summary small{display:block;color:var(--mute);font-weight:400;font-size:.8rem}
 .sic{width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--accent);display:grid;place-items:center;flex:0 0 auto}
+#picker[hidden]{display:none}#picker .link{justify-self:start;margin-top:6px}
+.months #mname.pick{background:var(--soft);color:var(--accent);padding:4px 12px}
+#mname.pick{white-space:nowrap}
+#mname.pick::after{content:" ▾"}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top"><h1>دخل و خرج</h1><div class="months"><button id="prev" aria-label="ماه قبل"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button><button id="mname" title="برگشت به ماه جاری"></button><button id="next" aria-label="ماه بعد"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button></div></header>
+  <section class="card" id="picker" hidden>
+    <div class="row"><label class="grow" id="pmrow"><span id="pmlabel">ماه</span><select id="pm"></select></label><label class="grow">سال<select id="py"></select></label></div>
+    <button class="link" id="pnow">برگشت به ماه جاری</button>
+  </section>
   <div class="over" id="status" role="alert">در حال بارگذاری…</div>
 
   <main id="home" class="stack">
@@ -750,7 +758,7 @@ $('m').onchange=$('y').onchange=fillDays;
 $('tout_b').onclick=()=>{etype='out';ecat='خوراک';paint()};
 $('ttr_b').onclick=()=>{etype='tr';paint()};
 $('tin_b').onclick=()=>{etype='in';ecat='حقوق';paint()};
-function show(t){tab=t;if(t==='set'){editAcc(null);editRec(null);$('serr').textContent='';$('bmsg').textContent='';renderSettings()}['home','tx','rep','set'].forEach(i=>$(i).hidden=i!==t);document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));sync();scrollTo(0,0)}
+function show(t){tab=t;$('mname').classList.toggle('pick',t==='rep');$('mname').title=t==='rep'?'انتخاب ماه و سال':'برگشت به ماه جاری';if(t==='set'){editAcc(null);editRec(null);$('serr').textContent='';$('bmsg').textContent='';renderSettings()}['home','tx','rep','set'].forEach(i=>$(i).hidden=i!==t);document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));sync();scrollTo(0,0)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('add').onclick=()=>openEntry();
@@ -759,7 +767,20 @@ $('search').oninput=$('ftype').onchange=render;
 const step=()=>tab==='rep'?period:1;
 $('prev').onclick=()=>{view=shift(view.y,view.m,-step());trSel=-1;sync()};
 $('next').onclick=()=>{view=shift(view.y,view.m,step());trSel=-1;sync()};
-$('mname').onclick=()=>{view={y:T.y,m:T.m};trSel=-1;sync()};
+const goTo=(y,m)=>{view={y,m};trSel=-1;sync()};
+function openPicker(on){
+  $('picker').hidden=!on;$('mname').setAttribute('aria-expanded',on);
+  if(!on)return;
+  const years=[...new Set([T.y-5,T.y-4,T.y-3,T.y-2,T.y-1,T.y,T.y+1,view.y,...(ALL||[]).map(x=>+x.ym.slice(0,4))])].sort((a,b)=>b-a);
+  fill($('pm'),MONTHS.map((n,i)=>[i+1,n]));fill($('py'),years.map(y=>[y,faY(y)]));
+  $('pm').value=view.m;$('py').value=view.y;
+  $('pmrow').hidden=period===12;$('pmlabel').textContent=period>1&&period<12?'ماه پایان دوره':'ماه';
+}
+// in reports the month title is a drop-down; elsewhere it jumps back to the current month
+$('mname').onclick=()=>{if(tab==='rep')openPicker($('picker').hidden);else goTo(T.y,T.m)};
+$('pm').onchange=$('py').onchange=()=>goTo(+$('py').value,+$('pm').value);
+$('pnow').onclick=()=>{goTo(T.y,T.m);openPicker(false)};
+document.querySelectorAll('[data-tab],[data-p],#prev,#next').forEach(x=>x.addEventListener('click',()=>openPicker(false)));
 document.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{period=+x.dataset.p;trSel=-1;render()});
 $('catchip').onclick=()=>{catFilter='';render()};
 document.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>{if(drill){drill=false;$('ftype').value='';$('useRange').checked=false}catFilter='';render()}));
